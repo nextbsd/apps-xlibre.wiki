@@ -118,10 +118,11 @@ Three kinds of process, the same split as XQuartz:
   - Building here leaves nextbsd-xlibre, its CI and the Xorg package untouched.
   - **Cost:** this repo has to follow nextbsd-xlibre's XLibre version.
 - **Dependencies, already installed on a desktop system:** the X libraries and headers in `/usr/X11`, from nextbsd-xlibs and nextbsd-xlibre; libWindowServerClient and its headers in `/usr`, from apps-windowserver; Mach and launch libraries in `/usr/lib/system`. xterm and twm are already built by nextbsd-xlibre.
-- **Install:**
-  - `Xnextbsd` → `/usr/X11/bin/Xnextbsd`;
-  - XLibre.app → `/System/Applications/XLibre.app`.
-  - Both are built by a script in [pkgdemon/nextbsd-gnustep](https://github.com/pkgdemon/nextbsd-gnustep), after `build-windowserver.sh`, the same way WindowServer is built today. Base packaging comes later, when WindowServer joins the base chain.
+- **Install:** nothing is hard-coded to a system path, and nothing needs root.
+  - `Xnextbsd` is installed inside the app bundle (`XLibre.app/Resources/Xnextbsd`), and XLibre.app runs it from there. It isn't set-uid, and WindowServer accepts any user's connection.
+  - XLibre.app installs with `gmake install` into whichever GNUstep domain the user chooses, like the other apps (`~/Applications` with `GNUSTEP_INSTALLATION_DOMAIN=USER`).
+  - [pkgdemon/nextbsd-gnustep-apps](https://github.com/pkgdemon/nextbsd-gnustep-apps)' `install-apps.sh` builds it with the other apps.
+  - Base packaging comes later, when WindowServer joins the base chain.
 - **CI:** static checks, in nextbsd-xlibre's style:
   - `Xnextbsd`'s library dependencies (WindowServer and Mach, no DRM, udev or libinput);
   - not set-uid;
@@ -132,7 +133,7 @@ Three kinds of process, the same split as XQuartz:
 
 | # | Milestone | Done when | Estimate |
 |---|---|---|---|
-| M1 | **xterm works** | `Xnextbsd` runs on WindowServer with twm and xterm. Windows appear with frames, typing and the mouse work, windows move by their title bars, popup menus show. WindowServer items 1–5 are in. | 3–4 weeks |
+| M1 | **xterm works** | `Xnextbsd` runs on WindowServer with twm and xterm (from `/usr/X11/bin`). Windows appear with frames, typing and the mouse work, windows move by their title bars, popup menus show. WindowServer items 1–5 are in. | 3–4 weeks |
 | M2 | **XLibre.app** | Launching XLibre.app starts the server, its own window manager with NextBSD title bars, and an xterm. App menu, Applications menu, Hide, Quit with confirmation, one Dock tile, text clipboard. WindowManager.app is retired. | 2–3 weeks |
 | M3 | **Polish** | Double buffering and frame pacing, cursor per window, shaped windows, pointer grabs and warps, RandR, PRIMARY and image clipboard, Customize… panel, Windows menu. | 3–5 weeks |
 | M4 | **Later** | GLX/glamor acceleration, per-X-app Dock tiles and Command-Tab entries, launchd socket-activated `DISPLAY` (after nextbsd-userland#372), base packaging. | — |
@@ -146,11 +147,11 @@ Three kinds of process, the same split as XQuartz:
 - CI as-is is the only gate.
 - Agents open PRs and never merge.
 
-## Open questions
+## Decisions (2026-11-11)
 
-1. **Apps menu and activation:** add the WindowServer "join app" option (recommended), or run the X server inside XLibre.app's process as XQuartz does?
-2. **WM ↔ server channel:** a minimal private extension (focus, hide, levels), or a fuller one modelled on AppleWM?
-3. **`DISPLAY` for Terminal and other non-X shells**, until launchd per-user sessions work (#372): nothing (recommended; start X programs from XLibre's xterm or menu), a well-known file, or `launchctl setenv`?
-4. **Dock:** one XLibre tile (recommended, as XQuartz), or a tile per X program later?
-5. **Install location:** `/System/Applications/XLibre.app` (recommended), or `/Local/Applications`?
-6. **Rendering:** software only until M4 (recommended)?
+1. **Activation:** WindowServer gets the "join app" option, so XLibre.app and `Xnextbsd` are one app. The server is not embedded in XLibre.app.
+2. **WM ↔ server channel:** minimal, covering focus, hide and window levels. It grows when needed.
+3. **`DISPLAY` for Terminal and other non-X shells:** not set. X programs start from XLibre's xterm or its Applications menu until launchd per-user sessions work (nextbsd-userland#372).
+4. **Dock:** one XLibre tile, as XQuartz has.
+5. **Install:** no hard-coded system path. XLibre.app installs as the user, wherever they choose, with `Xnextbsd` inside the bundle.
+6. **Rendering:** software only to start; acceleration in M4.
